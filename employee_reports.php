@@ -10,7 +10,6 @@ $employees = db()->query("
     FROM employees
     WHERE " . employee_visibility_sql('employees') . "
     ORDER BY created_at DESC
-    LIMIT 5
 ")->fetchAll();
 $selectedEmployeeId = (int) ($_GET['employee_id'] ?? ($employees[0]['id'] ?? 0));
 
@@ -237,41 +236,30 @@ $bonusesStmt = db()->prepare("
 $bonusesStmt->execute([$selectedEmployeeId]);
 $bonuses = $bonusesStmt->fetchAll();
 ?>
-<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
-    <div>
-        <h1 class="h3 mb-1">Employee Reporting Management</h1>
-        <p class="text-secondary mb-0">HR manager records for comments, warnings, assets, performance, increments, ratings, and employee expenses.</p>
-    </div>
-</div>
+<header class="reports-hero mb-4">
+    <div class="reports-eyebrow">People workspace</div>
+    <h1>Employee management</h1>
+    <p>Choose an employee, add a record, and review their history in one place.</p>
+</header>
 
-<section class="table-card p-3 mb-4 reports-employee-list">
-    <h2 class="h5 mb-3">All Employees</h2>
-    <div class="table-responsive">
-        <table class="table table-hover align-middle reports-employee-table mb-0">
-            <thead><tr><th>Name</th><th>Code</th><th>Department</th><th>Designation</th><th>Action</th></tr></thead>
-            <tbody>
-            <?php foreach ($employees as $employee): ?>
-                <?php $isSelected = (int) $employee['id'] === $selectedEmployeeId; ?>
-                <tr>
-                    <td>
-                        <div class="fw-semibold"><?= e($employee['full_name']) ?></div>
-                        <div class="small text-secondary"><?= e($employee['role'] ?? 'Employee') ?></div>
-                    </td>
-                    <td><?= e($employee['employee_code']) ?></td>
-                    <td><?= e($employee['department']) ?></td>
-                    <td><?= e($employee['designation']) ?></td>
-                    <td>
-                        <a class="btn btn-sm btn-outline-primary" href="employee_profile.php?employee_id=<?= e((string) $employee['id']) ?>">
-                            View Profile
-                        </a>
-                    </td>
-                </tr>
-            <?php endforeach; ?>
-            <?php if (!$employees): ?>
-                <tr><td colspan="5" class="text-secondary">No employees found.</td></tr>
-            <?php endif; ?>
-            </tbody>
-        </table>
+<section class="reports-picker mb-4" aria-labelledby="reports-picker-title">
+    <div class="reports-section-heading">
+        <div>
+            <div class="reports-eyebrow">01 / Select</div>
+            <h2 id="reports-picker-title">Choose an employee</h2>
+        </div>
+        <a class="btn btn-outline-primary btn-sm" href="employee_records.php">Browse all employees</a>
+    </div>
+    <div class="reports-people-grid">
+        <?php foreach ($employees as $employee): ?>
+            <?php $isSelected = (int) $employee['id'] === $selectedEmployeeId; ?>
+            <a class="reports-person <?= $isSelected ? 'is-selected' : '' ?>" href="employee_reports.php?employee_id=<?= e((string) $employee['id']) ?>" <?= $isSelected ? 'aria-current="true"' : '' ?>>
+                <span class="reports-person-avatar"><?= e(strtoupper(substr($employee['full_name'], 0, 1))) ?></span>
+                <span class="reports-person-copy"><strong><?= e($employee['full_name']) ?></strong><small><?= e($employee['employee_code']) ?> · <?= e($employee['department']) ?></small><small><?= e($employee['designation']) ?></small></span>
+                <span class="reports-person-arrow" aria-hidden="true">→</span>
+            </a>
+        <?php endforeach; ?>
+        <?php if (!$employees): ?><p class="text-secondary mb-0">No employees found.</p><?php endif; ?>
     </div>
 </section>
 
@@ -283,23 +271,34 @@ $bonuses = $bonusesStmt->fetchAll();
         </div>
     <?php endif; ?>
 
-<section class="table-card p-3 mb-4 reports-selected-card">
-        <div class="small text-uppercase text-secondary fw-semibold mb-3">Selected employee</div>
-        <div class="row g-3">
-            <div class="col-md-3"><span class="text-secondary small">Employee</span><div class="fw-semibold"><?= e($selectedEmployee['full_name']) ?></div></div>
-            <div class="col-md-3"><span class="text-secondary small">Department</span><div class="fw-semibold"><?= e($selectedEmployee['department']) ?></div></div>
-            <div class="col-md-3"><span class="text-secondary small">Designation</span><div class="fw-semibold"><?= e($selectedEmployee['designation']) ?></div></div>
+<section class="reports-profile mb-4">
+        <div class="reports-profile-top">
+            <div>
+                <div class="reports-eyebrow">02 / Employee overview</div>
+                <h2><?= e($selectedEmployee['full_name']) ?></h2>
+                <p><?= e($selectedEmployee['employee_code']) ?> · <?= e($selectedEmployee['department']) ?> · <?= e($selectedEmployee['designation']) ?></p>
+            </div>
+            <a class="btn btn-light" href="employee_profile.php?employee_id=<?= e((string) $selectedEmployeeId) ?>">View full profile</a>
+        </div>
+        <div class="row g-3 reports-profile-details">
             <div class="col-md-3"><span class="text-secondary small">Role</span><div class="fw-semibold"><?= e($selectedEmployee['role'] ?? 'Employee') ?></div></div>
             <div class="col-md-3"><span class="text-secondary small">Recorded Expenses</span><div class="fw-semibold"><?= e(money($employeeExpenseTotal)) ?></div></div>
             <div class="col-md-3"><span class="text-secondary small">Joining Date</span><div class="fw-semibold"><?= e($selectedEmployee['hire_date']) ?></div></div>
             <div class="col-md-3"><span class="text-secondary small">Leaving Date</span><div class="fw-semibold"><?= e($selectedEmployee['leaving_date'] ?: 'Still employed') ?></div></div>
-            <div class="col-md-3"><span class="text-secondary small">Profile</span><div><a class="btn btn-sm btn-outline-primary" href="employee_profile.php?employee_id=<?= e((string) $selectedEmployeeId) ?>">View Profile</a></div></div>
         </div>
     </section>
-<?php endif; ?>
 
-<div class="row g-4">
-    <div class="col-xl-4">
+<div class="reports-section-heading mb-3">
+    <div><div class="reports-eyebrow">03 / Workspace</div><h2>Records & actions</h2></div>
+</div>
+<ul class="nav nav-pills reports-tabs mb-4" id="reportsTabs" role="tablist">
+    <li class="nav-item" role="presentation"><button class="nav-link active" id="reports-add-tab" data-bs-toggle="pill" data-bs-target="#reports-add" type="button" role="tab" aria-controls="reports-add" aria-selected="true">Add records</button></li>
+    <li class="nav-item" role="presentation"><button class="nav-link" id="reports-history-tab" data-bs-toggle="pill" data-bs-target="#reports-history" type="button" role="tab" aria-controls="reports-history" aria-selected="false">Record history</button></li>
+</ul>
+<div class="tab-content">
+<div class="tab-pane fade show active" id="reports-add" role="tabpanel" aria-labelledby="reports-add-tab" tabindex="0">
+<div class="row g-4 reports-action-grid">
+    <div class="col-xl-6">
         <?php if (is_admin()): ?>
             <section class="form-card p-3 mb-4 reports-form-card">
                 <h2 class="h5 mb-3">Reset Password</h2>
@@ -408,7 +407,7 @@ $bonuses = $bonusesStmt->fetchAll();
         </section>
     </div>
 
-    <div class="col-xl-4">
+    <div class="col-xl-6">
         <section class="form-card p-3 mb-4">
             <h2 class="h5 mb-3">Performance Report</h2>
             <form method="post" class="row g-3">
@@ -515,8 +514,11 @@ $bonuses = $bonusesStmt->fetchAll();
             </form>
         </section>
     </div>
-
-    <div class="col-xl-4">
+</div>
+</div>
+<div class="tab-pane fade" id="reports-history" role="tabpanel" aria-labelledby="reports-history-tab" tabindex="0">
+<div class="row g-4 reports-history-grid">
+    <div class="col-xl-6">
         <section class="table-card p-3 mb-4">
             <h2 class="h5 mb-3">Comments</h2>
             <?php foreach ($comments as $comment): ?>
@@ -616,4 +618,7 @@ $bonuses = $bonusesStmt->fetchAll();
         </section>
     </div>
 </div>
+</div>
+</div>
+<?php endif; ?>
 <?php require_once __DIR__ . '/includes/footer.php'; ?>

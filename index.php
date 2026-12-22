@@ -51,6 +51,25 @@ if (is_hr_manager()) {
         ORDER BY total DESC, department
     ")->fetchAll();
 
+    ensure_attendance_schema();
+    $attendanceDays = in_array($_GET['attendance_days'] ?? '7', ['7', '14', '30'], true) ? (int) ($_GET['attendance_days'] ?? 7) : 7;
+    $attendanceEnd = local_date('Y-m-d');
+    $attendanceStart = date('Y-m-d', strtotime($attendanceEnd . ' -' . ($attendanceDays - 1) . ' days'));
+    $attendanceStmt = db()->prepare("
+        SELECT ea.attendance_date, SUM(ea.worked_hours) worked_hours
+        FROM employee_attendance ea
+        JOIN employees e ON e.id = ea.employee_id
+        WHERE ea.attendance_date BETWEEN ? AND ? AND ea.end_time IS NOT NULL
+          AND " . employee_visibility_sql('e') . "
+        GROUP BY ea.attendance_date
+    ");
+    $attendanceStmt->execute([$attendanceStart, $attendanceEnd]);
+    $attendanceByDate = array_column($attendanceStmt->fetchAll(), 'worked_hours', 'attendance_date');
+    $attendanceTrend = [];
+    foreach (date_range_list($attendanceStart, $attendanceEnd) as $date) {
+        $attendanceTrend[] = ['date' => $date, 'hours' => round((float) ($attendanceByDate[$date] ?? 0), 2)];
+    }
+
     $payrollTrend = [];
     $payrollRange = in_array($_GET['payroll_range'] ?? 'year', ['3', '6', 'year', 'custom'], true) ? ($_GET['payroll_range'] ?? 'year') : 'year';
     $payrollStart = '';
@@ -114,6 +133,25 @@ if (is_hr_manager()) {
             <div class="col-md-6 col-xl"><div class="metric-card bg-white p-3"><div class="text-secondary small">This Month Expenses</div><div class="h4 fw-semibold mb-0 mt-2"><?= e(money($stats['month_expenses'])) ?></div></div></div>
         <?php endif; ?>
     </div>
+
+    <section class="table-card dashboard-attendance-card p-3 mb-4">
+        <div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-2">
+            <div><h2 class="h5 mb-1">Team Working Hours</h2><p class="small text-secondary mb-0">Completed attendance hours over the last <?= e((string) $attendanceDays) ?> days</p></div>
+            <form method="get" class="d-flex align-items-center gap-2">
+                <input type="hidden" name="workforce_status" value="<?= e($workforceStatus) ?>">
+                <?php if (is_admin()): ?>
+                    <input type="hidden" name="payroll_range" value="<?= e($payrollRange) ?>">
+                    <input type="hidden" name="payroll_start" value="<?= e($payrollStart) ?>">
+                    <input type="hidden" name="payroll_end" value="<?= e($payrollEnd) ?>">
+                <?php endif; ?>
+                <label class="small text-secondary fw-semibold" for="attendance_days">Period</label>
+                <select class="form-select form-select-sm" id="attendance_days" name="attendance_days" onchange="this.form.submit()">
+                    <?php foreach ([7, 14, 30] as $days): ?><option value="<?= $days ?>" <?= $attendanceDays === $days ? 'selected' : '' ?>>Last <?= $days ?> days</option><?php endforeach; ?>
+                </select>
+            </form>
+        </div>
+        <div id="attendanceTrendChart" role="img" aria-label="Team working hours for each of the last <?= e((string) $attendanceDays) ?> days"></div>
+    </section>
 
     <div class="dashboard-grid">
     <div class="row g-4 mb-4 dashboard-charts">
@@ -200,6 +238,23 @@ if (is_hr_manager()) {
         }
 
         const departmentRows = <?= json_encode($departmentRows, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+        const attendanceRows = <?= json_encode($attendanceTrend, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+        const attendanceEl = document.getElementById('attendanceTrendChart');
+        if (attendanceEl && window.ApexCharts) {
+            new ApexCharts(attendanceEl, {
+                chart: { type: 'area', height: 290, toolbar: { show: false }, fontFamily: 'inherit' },
+                series: [{ name: 'Working hours', data: attendanceRows.map((row) => Number(row.hours)) }],
+                colors: ['#3157d5'],
+                stroke: { curve: 'smooth', width: 3 },
+                fill: { type: 'gradient', gradient: { opacityFrom: .35, opacityTo: .04, stops: [0, 95] } },
+                dataLabels: { enabled: false },
+                markers: { size: 0, hover: { size: 5 } },
+                grid: { borderColor: '#edf0f5', strokeDashArray: 4 },
+                xaxis: { categories: attendanceRows.map((row) => row.date), labels: { formatter: (value) => new Date(value + 'T00:00:00').toLocaleDateString('en-US', { day: 'numeric', month: 'short' }) } },
+                yaxis: { min: 0, tickAmount: 4, labels: { formatter: (value) => `${Number(value).toFixed(1)}h` } },
+                tooltip: { theme: 'light', y: { formatter: (value) => `${Number(value).toFixed(2)} hours` } }
+            }).render();
+        }
         const departmentEl = document.getElementById('departmentChart');
         if (departmentEl && window.ApexCharts) {
             const departmentLabels = departmentRows.length ? departmentRows.map((row) => row.department || 'Unassigned') : ['No data'];

@@ -587,25 +587,6 @@ function employee_has_saturday_workday(int $employeeId, string $date): bool
     return (bool) $stmt->fetch();
 }
 
-function saturday_workday_employee_ids(string $startDate, string $endDate): array
-{
-    ensure_saturday_workday_schema();
-
-    $stmt = db()->prepare("
-        SELECT work_date, employee_id
-        FROM employee_saturday_workdays
-        WHERE work_date BETWEEN ? AND ?
-    ");
-    $stmt->execute([$startDate, $endDate]);
-
-    $employeeIdsByDate = [];
-    foreach ($stmt->fetchAll() as $row) {
-        $employeeIdsByDate[$row['work_date']][] = (int) $row['employee_id'];
-    }
-
-    return $employeeIdsByDate;
-}
-
 function is_attendance_working_day(string $date, array $holidayDates = [], ?int $employeeId = null): bool
 {
     if (isset($holidayDates[$date])) {
@@ -931,11 +912,6 @@ function ensure_policy_schema(): void
     $ready = true;
 }
 
-function calculate_monthly_salary_tax(float $monthlySalary): float
-{
-    return round(calculate_annual_salary_tax($monthlySalary * 12) / 12, 2);
-}
-
 function calculate_annual_salary_tax(float $annualSalary): float
 {
     if ($annualSalary <= 600000) {
@@ -955,6 +931,25 @@ function calculate_annual_salary_tax(float $annualSalary): float
     }
 
     return round($annualTax, 2);
+}
+
+function fetch_salary_slip(int $slipId): ?array
+{
+    $stmt = db()->prepare("
+        SELECT ss.*, COALESCE(NULLIF(ss.insurance, 0), e.insurance, 0) insurance,
+               e.employee_code, e.full_name, e.email, e.department, e.designation
+        FROM salary_slips ss
+        JOIN employees e ON e.id = ss.employee_id
+        WHERE ss.id = ?
+    ");
+    $stmt->execute([$slipId]);
+    $slip = $stmt->fetch();
+
+    if (!$slip || (!is_admin() && (int) $slip['employee_id'] !== (int) current_employee()['id'])) {
+        return null;
+    }
+
+    return $slip;
 }
 
 function generate_employee_password(int $length = 10): string

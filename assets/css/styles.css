@@ -421,6 +421,7 @@ body {
 
 .attendance-metrics .metric-card {
     min-height: 126px;
+    height: 100%;
     padding: 1.15rem 1.25rem !important;
     background: #fff;
     box-shadow: 0 7px 20px rgba(31, 55, 86, .06);
@@ -623,41 +624,41 @@ body {
     font-weight: 700;
 }
 
-.reports-employee-list,
-.reports-selected-card,
-.reports-form-card {
-    box-shadow: 0 3px 14px rgba(31, 55, 86, .04);
+.reports-hero {
+    padding: 2rem;
+    border-radius: 20px;
+    color: #fff;
+    background: linear-gradient(120deg, #122740, #264a78 65%, #3569a9);
 }
 
-.reports-employee-list {
-    border-top: 3px solid #2b6de9;
-}
-
-.reports-employee-table {
-    font-size: .94rem;
-}
-
-.reports-employee-table th {
-    background: #f5f8fc;
-    text-transform: uppercase;
-    letter-spacing: .03em;
-    font-size: .76rem;
-}
-
-.reports-employee-table td,
-.reports-employee-table th {
-    padding: .85rem .7rem;
-}
-
-.reports-selected-card {
-    border-left: 4px solid #198754;
-    background: linear-gradient(90deg, #f4fbf7, #fff 40%);
-}
-
-.reports-form-card h2 {
-    padding-bottom: .7rem;
-    border-bottom: 1px solid var(--line);
-}
+.reports-hero h1 { color: #fff; font-size: clamp(1.8rem, 3vw, 2.6rem); margin: .35rem 0; }
+.reports-hero p { color: #d5e4f5; margin: 0; }
+.reports-eyebrow { font-size: .72rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: #6591cc; }
+.reports-hero .reports-eyebrow, .reports-profile .reports-eyebrow { color: #a9cdfa; }
+.reports-section-heading { display: flex; align-items: end; justify-content: space-between; flex-wrap: wrap; gap: 1rem; margin-bottom: 1rem; }
+.reports-section-heading h2 { font-size: 1.35rem; margin: .25rem 0 0; }
+.reports-picker { padding: 1.35rem; background: #fff; border: 1px solid var(--line); border-radius: 16px; }
+.reports-people-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: .75rem; max-height: 310px; overflow: auto; }
+.reports-person { display: flex; gap: .8rem; align-items: center; padding: .85rem; border: 1px solid var(--line); border-radius: 12px; color: var(--text); text-decoration: none; background: #f8fafc; }
+.reports-person:hover, .reports-person.is-selected { border-color: #6d9ce6; background: #edf5ff; color: #183c75; }
+.reports-person-avatar { display: grid; place-items: center; flex: 0 0 38px; height: 38px; border-radius: 11px; color: #fff; background: #355f9b; font-weight: 800; }
+.reports-person-copy { display: grid; min-width: 0; line-height: 1.35; }
+.reports-person-copy strong, .reports-person-copy small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reports-person-copy small { color: var(--text-muted); }
+.reports-person-arrow { margin-left: auto; color: #5275a2; }
+.reports-profile { overflow: hidden; border-radius: 16px; border: 1px solid #bfd0e5; background: #fff; }
+.reports-profile-top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; padding: 1.4rem 1.5rem; color: #fff; background: #24466f; }
+.reports-profile-top h2 { color: #fff; margin: .3rem 0; }
+.reports-profile-top p { color: #d8e6f7; margin: 0; }
+.reports-profile-details { padding: 1.35rem 1.5rem; }
+.reports-tabs { gap: .5rem; }
+.reports-tabs .nav-link { background: #fff; color: #315275; border: 1px solid var(--line); font-weight: 700; }
+.reports-tabs .nav-link.active { background: #24466f; border-color: #24466f; }
+.reports-action-grid .form-card, .reports-history-grid .table-card { border-radius: 14px; }
+.reports-action-grid .form-card h2, .reports-history-grid .table-card h2 { padding-bottom: .7rem; border-bottom: 1px solid var(--line); }
+.reports-history-grid > .col-xl-6 { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; }
+.reports-history-grid .table-card { margin: 0 !important; align-self: start; }
+@media (max-width: 767px) { .reports-hero { padding: 1.4rem; } .reports-history-grid > .col-xl-6 { grid-template-columns: 1fr; } }
 
 .office-settings-card,
 .office-guide-card,
@@ -1067,6 +1068,11 @@ body {
 
 .dashboard-chart-card {
     min-height: 350px;
+}
+
+.dashboard-attendance-card select {
+    width: 150px;
+    padding-right: 2.25rem;
 }
 
 @media (min-width: 1200px) {

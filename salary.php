@@ -45,29 +45,6 @@ function salary_slip_html(array $slip): string
     ';
 }
 
-function fetch_salary_slip(int $slipId): ?array
-{
-    $stmt = db()->prepare("
-        SELECT ss.*, COALESCE(NULLIF(ss.insurance, 0), e.insurance, 0) insurance,
-               e.employee_code, e.full_name, e.email, e.department, e.designation
-        FROM salary_slips ss
-        JOIN employees e ON e.id = ss.employee_id
-        WHERE ss.id = ?
-    ");
-    $stmt->execute([$slipId]);
-    $slip = $stmt->fetch();
-
-    if (!$slip) {
-        return null;
-    }
-
-    if (!is_admin() && (int) $slip['employee_id'] !== (int) current_employee()['id']) {
-        return null;
-    }
-
-    return $slip;
-}
-
 function approved_leave_date_set_in_month(int $employeeId, string $monthStart): array
 {
     $monthStart = date('Y-m-01', strtotime($monthStart));

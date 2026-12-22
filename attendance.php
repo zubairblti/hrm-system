@@ -53,40 +53,6 @@ function attendance_hours_label(float $decimalHours): string
     return sprintf('%d.%02d', $hours, $minutes);
 }
 
-function employee_specific_saturday_hours(int $employeeId, string $monthStart, string $monthEnd, array $holidayDates): int
-{
-    $hours = 0;
-
-    foreach (date_range_list($monthStart, $monthEnd) as $date) {
-        if (isset($holidayDates[$date]) || (int) date('N', strtotime($date)) !== 6) {
-            continue;
-        }
-
-        if (employee_has_saturday_workday($employeeId, $date)) {
-            $hours += 9;
-        }
-    }
-
-    return $hours;
-}
-
-function employee_paid_holiday_hours(int $employeeId, array $holidaysByDate, array $officeSettings): int
-{
-    $hours = 0;
-
-    foreach (array_keys($holidaysByDate) as $holidayDate) {
-        $weekday = (int) date('N', strtotime($holidayDate));
-        $wouldBeWorkingDay = $weekday < 6
-            || ($weekday === 6 && employee_has_saturday_workday($employeeId, $holidayDate));
-
-        if ($wouldBeWorkingDay) {
-            $hours += 9;
-        }
-    }
-
-    return $hours;
-}
-
 $employees = $canManageAttendance
     ? db()->query("SELECT id, employee_code, full_name, role FROM employees WHERE " . employee_visibility_sql('employees') . " ORDER BY full_name")->fetchAll()
     : [];
@@ -146,6 +112,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($existing && !empty($existing[$stampType])) {
             $error = 'This time has already been stamped.';
+        } elseif ($stampType !== 'start_time' && empty($existing['start_time'])) {
+            $error = 'Stamp Start before marking a break or End.';
+        } elseif ($stampType === 'start_time' && (!empty($existing['end_time']) || !empty($existing['break_start_time']) || !empty($existing['break_end_time']))) {
+            $error = 'This attendance day already has later stamps.';
+        } elseif ($stampType === 'break_end_time' && empty($existing['break_start_time'])) {
+            $error = 'Stamp Break Start before Break End.';
+        } elseif ($stampType === 'end_time' && !empty($existing['break_start_time']) && empty($existing['break_end_time'])) {
+            $error = 'Stamp Break End before End.';
+        } elseif ($stampType === 'break_start_time' && !empty($existing['end_time'])) {
+            $error = 'This attendance day has already ended.';
+        } elseif ($stampType === 'break_end_time' && !empty($existing['end_time'])) {
+            $error = 'This attendance day has already ended.';
         } else {
             $stampTime = local_date('H:i:s');
             $startTime = $existing['start_time'] ?? null;
@@ -242,6 +220,9 @@ $attendanceStmt->execute([$selectedEmployeeId, $monthStart, $monthEnd]);
 $attendanceRows = $attendanceStmt->fetchAll();
 $attendanceByDate = [];
 foreach ($attendanceRows as $row) {
+    if (empty($row['start_time']) && !empty($row['end_time'])) {
+        $row['start_time'] = $row['end_time'];
+    }
     $attendanceByDate[$row['attendance_date']] = $row;
 }
 
@@ -327,6 +308,7 @@ if ($canManageAttendance && ($_GET['export'] ?? '') !== 'excel') {
 $previousMonth = date('Y-m', strtotime($monthStart . ' -1 month'));
 $nextMonth = date('Y-m', strtotime($monthStart . ' +1 month'));
 $localNow = local_now();
+$todayAttendance = $attendanceByDate[$localNow->format('Y-m-d')] ?? [];
 
 $attendanceDays = [];
 foreach (date_range_list($monthStart, $monthEnd) as $date) {
@@ -419,25 +401,60 @@ require_once __DIR__ . '/includes/header.php';
 <?php endif; ?>
 
 <div class="row g-4 mb-4 attendance-metrics">
-    <div class="col-md-4">
+    <div class="col-md-3">
         <section class="metric-card attendance-metric-card bg-white p-3">
             <div class="text-secondary small">Actual Working Hours</div>
             <div class="display-6 fw-semibold"><?= e(attendance_hours_label($monthlyHours)) ?></div>
         </section>
     </div>
-    <div class="col-md-4">
+    <div class="col-md-3">
         <section class="metric-card attendance-metric-card bg-white p-3">
             <div class="text-secondary small">Short Attendance</div>
             <div class="display-6 fw-semibold"><?= e(attendance_hours_label($remainingHours)) ?></div>
         </section>
     </div>
-    <div class="col-md-4">
+    <div class="col-md-3">
         <section class="metric-card attendance-metric-card bg-white p-3">
             <div class="text-secondary small">Attendance Entries</div>
             <div class="display-6 fw-semibold"><?= e((string) count($attendanceRows)) ?></div>
         </section>
     </div>
+    <div class="col-md-3">
+        <section class="metric-card attendance-metric-card bg-white p-3" id="liveWorkingTime"
+            data-start="<?= e(!empty($todayAttendance['start_time']) && empty($todayAttendance['end_time']) ? $localNow->format('Y-m-d') . 'T' . $todayAttendance['start_time'] . $localNow->format('P') : '') ?>"
+            data-break-start="<?= e(!empty($todayAttendance['break_start_time']) ? $localNow->format('Y-m-d') . 'T' . $todayAttendance['break_start_time'] . $localNow->format('P') : '') ?>"
+            data-break-end="<?= e(!empty($todayAttendance['break_end_time']) ? $localNow->format('Y-m-d') . 'T' . $todayAttendance['break_end_time'] . $localNow->format('P') : '') ?>">
+            <div class="text-secondary small">Today’s Live Working Time</div>
+            <?php
+                $todayWorkedMinutes = (int) round((float) ($todayAttendance['worked_hours'] ?? 0) * 60);
+                $todayWorkedHours = intdiv($todayWorkedMinutes, 60);
+            ?>
+            <div class="display-6 fw-semibold" id="liveWorkingTimeValue"><?= e($todayWorkedHours . 'h ' . ($todayWorkedMinutes % 60) . 'm') ?></div>
+            <div class="small text-secondary" id="liveWorkingTimeStatus"><?= !empty($todayAttendance['end_time']) ? 'Day ended' : (!empty($todayAttendance['start_time']) ? 'Counting since Start' : 'Starts after you stamp Start') ?></div>
+        </section>
+    </div>
 </div>
+<script>
+(() => {
+    const card = document.getElementById('liveWorkingTime');
+    if (!card.dataset.start) return;
+    const start = Date.parse(card.dataset.start);
+    const breakStart = card.dataset.breakStart ? Date.parse(card.dataset.breakStart) : 0;
+    const breakEnd = card.dataset.breakEnd ? Date.parse(card.dataset.breakEnd) : 0;
+    const value = document.getElementById('liveWorkingTimeValue');
+    const status = document.getElementById('liveWorkingTimeStatus');
+    const update = () => {
+        const now = Date.now();
+        const breakMinutes = breakStart ? Math.max(0, ((breakEnd || now) - breakStart) / 60000) : 0;
+        const minutes = Math.max(0, Math.floor((now - start) / 60000 - breakMinutes));
+        const hours = Math.floor(minutes / 60);
+        value.textContent = `${hours}h ${minutes % 60}m`;
+        if (breakStart && !breakEnd) status.textContent = 'Paused during break';
+    };
+    update();
+    setInterval(update, 1000);
+})();
+</script>
 <?php endif; ?>
 
 <?php if (!$isAttendanceDetail): ?>
@@ -578,7 +595,15 @@ require_once __DIR__ . '/includes/header.php';
                                         'end_time' => 'End',
                                     ] as $stampValue => $stampLabel): ?>
                                         <label class="small d-flex align-items-center gap-1">
-                                            <input type="radio" name="stamp_type" value="<?= e($stampValue) ?>" <?= !$canStampRow || !empty($row[$stampValue]) ? 'disabled' : '' ?>>
+                                            <?php
+                                                $canStampAction = match ($stampValue) {
+                                                    'start_time' => empty($row['start_time']) && empty($row['end_time']) && empty($row['break_start_time']) && empty($row['break_end_time']),
+                                                    'break_start_time' => !empty($row['start_time']) && empty($row['break_start_time']) && empty($row['end_time']),
+                                                    'break_end_time' => !empty($row['break_start_time']) && empty($row['break_end_time']) && empty($row['end_time']),
+                                                    'end_time' => !empty($row['start_time']) && empty($row['end_time']) && (empty($row['break_start_time']) || !empty($row['break_end_time'])),
+                                                };
+                                            ?>
+                                            <input type="radio" name="stamp_type" value="<?= e($stampValue) ?>" <?= !$canStampRow || !$canStampAction ? 'disabled' : '' ?>>
                                             <?= e($stampLabel) ?>
                                         </label>
                                     <?php endforeach; ?>
