@@ -1,0 +1,11 @@
+DirectoryIndex login.php index.php
+
+Options -Indexes
+
+<FilesMatch "^(config|config\.local|CPANEL_DEPLOY)\.(php|md)$">
+    Require all denied
+</FilesMatch>
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+</IfModule>
